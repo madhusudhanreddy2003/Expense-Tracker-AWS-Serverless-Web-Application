@@ -1,0 +1,195 @@
+<!-- index.html -->
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Add Expense</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(120deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+      height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .card {
+      background: rgba(0, 0, 0, 0.6);
+      padding: 40px;
+      border-radius: 14px;
+      width: 380px;
+      box-shadow: 0 15px 40px rgba(0,0,0,0.6);
+      animation: fadeIn 0.8s ease-in-out;
+    }
+
+    h2 {
+      text-align: center;
+      margin-bottom: 25px;
+      letter-spacing: 1px;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+      font-size: 14px;
+    }
+
+    input {
+      width: 100%;
+      padding: 10px;
+      margin-top: 6px;
+      border-radius: 6px;
+      border: none;
+      outline: none;
+      font-size: 14px;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px;
+      margin-top: 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .add-btn {
+      background: #00c6ff;
+      color: #000;
+    }
+
+    .add-btn:hover {
+      background: #00f2fe;
+      transform: scale(1.03);
+    }
+
+    .view-btn {
+      background: #4caf50;
+      color: #000;
+      margin-top: 10px;
+    }
+
+    .view-btn:hover {
+      background: #66ff7a;
+      transform: scale(1.03);
+    }
+
+    .status {
+      text-align: center;
+      margin-top: 15px;
+      font-weight: bold;
+      color: #ffeb3b;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    
+.top-right-nav {
+  /* 1. Position it relative to the browser window */
+  position: absolute; 
+  top: 20px;
+  right: 20px;
+  
+  /* 2. Layout the buttons horizontally */
+  display: flex;
+  gap: 10px; /* Space between the two buttons */
+  z-index: 1000; /* Ensures buttons stay above other content */
+}
+
+/* Your existing high-end button styles */
+.redirect-button {
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  background-color: #3498db;
+  color: white;
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+}
+
+.redirect-button:hover {
+  background-color: #2980b9;
+  transform: translateY(-2px);
+}
+  </style>
+</head>
+
+<body>
+
+<div class="top-right-nav">
+  <button class="redirect-button" onclick="location.href='expenses.html'">View Dashboard</button>
+  <button class="redirect-button" onclick="location.href='landingpage.html'">Home</button>
+</div>
+
+<div class="card">
+
+  <h2>Add New Expense</h2>
+
+  <label>Date</label>
+  <input type="date" id="date">
+
+  <label>Category</label>
+  <input type="text" id="category" placeholder="e.g. Food, Travel">
+
+  <label>Amount</label>
+  <input type="number" id="amount" placeholder="₹ Amount">
+
+  <button class="btn add-btn" onclick="addExpense()">Add Expense</button>
+
+
+  <p class="status" id="status"></p>
+
+</div>
+
+<script>
+const API_URL = "https://jpur7rrxjk.execute-api.eu-north-1.amazonaws.com/prod/expense";
+
+function addExpense() {
+  const date = document.getElementById("date").value;
+  const category = document.getElementById("category").value;
+  const amount = document.getElementById("amount").value;
+  const statusEl = document.getElementById("status");
+
+  if (!date || !category || !amount) {
+    statusEl.innerText = "Please fill all fields ❌";
+    return;
+  }
+
+  fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ date, category, amount })
+  })
+  .then(res => {
+    if (!res.ok) throw new Error("API error");
+    return res.json();
+  })
+  .then(data => {
+    statusEl.innerText = data.message + " ✅";
+    document.getElementById("date").value = "";
+    document.getElementById("category").value = "";
+    document.getElementById("amount").value = "";
+  })
+  .catch(err => {
+    console.error(err);
+    statusEl.innerText = "Failed to add expense ❌";
+  });
+}
+</script>
+
+
+</body>
+</html>

@@ -1,0 +1,364 @@
+<!-- expenses.html -->
+
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Expenses Dashboard</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: "Segoe UI", sans-serif;
+      background: linear-gradient(120deg, #0f2027, #203a43, #2c5364);
+      color: #fff;
+    }
+
+    .container {
+      max-width: 1200px;
+      margin: auto;
+      padding: 30px;
+    }
+
+    h2, h3 {
+      text-align: center;
+      letter-spacing: 1px;
+    }
+
+    input, button {
+      padding: 10px;
+      border-radius: 6px;
+      border: none;
+      margin: 5px;
+    }
+
+    button {
+      cursor: pointer;
+      background: #00c6ff;
+      color: #000;
+      font-weight: bold;
+      transition: 0.3s;
+    }
+
+    button:hover {
+      background: #00f2fe;
+      transform: scale(1.05);
+    }
+
+    table {
+      width: 100%;
+      background: #b6e3f5;
+      color: #000;
+      border-radius: 8px;
+      overflow: hidden;
+      margin-top: 20px;
+    }
+
+    th {
+      background: #00c6ff;
+    }
+
+    th, td {
+      padding: 10px;
+      text-align: center;
+    }
+
+    .actions button {
+      background: #ff9800;
+      margin: 2px;
+    }
+
+    .delete-btn {
+      background: #f44336;
+      color: #fff;
+    }
+
+    canvas {
+      background: #e6f9c6;
+      border-radius: 8px;
+      padding: 10px;
+      margin-top: 20px;
+    }
+
+    .status {
+      text-align: center;
+      font-weight: bold;
+      color: #ffeb3b;
+    }
+
+    .chart-actions {
+      text-align: center;
+      margin-top: 10px;
+    }
+
+    .top-right-nav {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      gap: 10px;
+      z-index: 1000;
+    }
+
+    .redirect-button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      background-color: #3498db;
+      color: white;
+      cursor: pointer;
+      transition: 0.3s;
+    }
+
+    .redirect-button:hover {
+      background-color: #2980b9;
+      transform: translateY(-2px);
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="top-right-nav">
+  <button class="redirect-button" onclick="location.href='index.html'">Add Expense</button>
+  <button class="redirect-button" onclick="location.href='landingpage.html'">Home</button>
+</div>
+
+<div class="container">
+
+<h2>Expenses Dashboard</h2>
+
+<h3>Filters</h3>
+<input type="date" id="fDate">
+<input type="text" id="fCategory" placeholder="Category">
+<input type="number" id="fAmount" placeholder="Max Amount">
+
+<button onclick="applyFilters()">Apply</button>
+<button onclick="resetFilters()">Reset</button>
+<button onclick="exportCSV()">Export CSV</button>
+
+<p class="status" id="status"></p>
+
+<table>
+  <thead>
+    <tr>
+      <th>Date</th>
+      <th>Category</th>
+      <th>Amount</th>
+      <th>Timestamp</th>
+      <th>Actions</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<h3>Expense Trend</h3>
+<canvas id="chart"></canvas>
+<div class="chart-actions">
+  <button onclick="downloadGraph()">Download Line Graph</button>
+</div>
+
+<h3>Category Distribution</h3>
+<canvas id="pieChart"></canvas>
+<div class="chart-actions">
+  <button onclick="downloadPieChart()">Download Pie Chart</button>
+</div>
+
+</div>
+
+<script>
+const API_URL = "https://jpur7rrxjk.execute-api.eu-north-1.amazonaws.com/prod/expense";
+const DATA_URL = "https://expense-tracker-ui-madhusudhanreddy2003.s3.eu-north-1.amazonaws.com/data/expenses.json";
+
+let allExpenses = [];
+let currentView = [];
+let chart, pieChart;
+
+fetch(API_URL)
+  .then(r => r.json())
+  .then(d => {
+    allExpenses = d;
+    currentView = d;
+    render(d);
+  })
+  .catch(err => {
+    console.error(err);
+    status.innerText = "Failed to load expenses ";
+  });
+
+
+function render(data) {
+  currentView = data;
+  renderTable(data);
+  renderChart(data);
+  renderPieChart(data);
+}
+
+function renderTable(data) {
+  tableBody.innerHTML = "";
+
+  if (data.length === 0) {
+    status.innerText = "No matching expenses found ";
+    return;
+  }
+
+  status.innerText = "";
+
+  data.forEach(e => {
+    tableBody.innerHTML += `
+      <tr>
+        <td>${e.date}</td>
+        <td>${e.category}</td>
+        <td>${e.amount}</td>
+        <td>${e.timestamp}</td>
+        <td class="actions">
+          <button onclick='editExpense(${JSON.stringify(e)})'>Edit</button>
+          <button class="delete-btn" onclick="deleteExpense('${e.timestamp}')">Delete</button>
+        </td>
+      </tr>`;
+  });
+}
+
+/* DELETE */
+function deleteExpense(timestamp) {
+  if (!confirm("Are you sure you want to delete this expense?")) return;
+
+  fetch(API_URL, {
+    method: "DELETE",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ timestamp })
+  })
+  .then(() => {
+    alert("Expense deleted successfully...");
+    location.reload();
+  });
+}
+
+/* EDIT */
+function editExpense(e) {
+  const date = prompt("Edit Date", e.date);
+  const category = prompt("Edit Category", e.category);
+  const amount = prompt("Edit Amount", e.amount);
+
+  if (!date || !category || !amount) return;
+
+  fetch(API_URL, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      timestamp: e.timestamp,
+      date,
+      category,
+      amount
+    })
+  })
+  .then(() => {
+    alert("Expense updated successfully...");
+    location.reload();
+  });
+}
+
+/* FILTERS */
+function applyFilters() {
+  const d = fDate.value;
+  const c = fCategory.value.toLowerCase();
+  const a = fAmount.value;
+
+  const filtered = allExpenses.filter(e => {
+    if (d && e.date !== d) return false;
+    if (c && !e.category.toLowerCase().includes(c)) return false;
+    if (a && Number(e.amount) > Number(a)) return false;
+    return true;
+  });
+
+  render(filtered);
+}
+
+function resetFilters() {
+  fDate.value = "";
+  fCategory.value = "";
+  fAmount.value = "";
+  render(allExpenses);
+}
+
+/* CHARTS */
+function renderChart(data) {
+  if (chart) chart.destroy();
+  chart = new Chart(document.getElementById("chart"), {
+    type: "line",
+    data: {
+      labels: data.map(e => e.date),
+      datasets: [{
+        data: data.map(e => e.amount),
+        label: "Expenses",
+        fill: true
+      }]
+    }
+  });
+}
+
+function renderPieChart(data) {
+  if (pieChart) pieChart.destroy();
+
+  const totals = {};
+  data.forEach(e => totals[e.category] = (totals[e.category] || 0) + Number(e.amount));
+
+  pieChart = new Chart(document.getElementById("pieChart"), {
+    type: "pie",
+    data: {
+      labels: Object.keys(totals),
+      datasets: [{ data: Object.values(totals) }]
+    }
+  });
+}
+
+/* DOWNLOADS */
+function showDownloadAlert() {
+  alert("Download completed ✅");
+}
+
+function downloadGraph() {
+  if (!chart) return alert("No graph available...");
+  const link = document.createElement("a");
+  link.download = "expense-line-graph.png";
+  link.href = chart.canvas.toDataURL();
+  link.click();
+  showDownloadAlert();
+}
+
+function downloadPieChart() {
+  if (!pieChart) return alert("No pie chart available...");
+  const link = document.createElement("a");
+  link.download = "expense-pie-chart.png";
+  link.href = pieChart.canvas.toDataURL();
+  link.click();
+  showDownloadAlert();
+}
+
+/* CSV EXPORT */
+function exportCSV() {
+  if (currentView.length === 0) {
+    alert("No data to export...");
+    return;
+  }
+
+  const headers = ["Date,Category,Amount,Timestamp"];
+  const rows = currentView.map(e =>
+    `${e.date},${e.category},${e.amount},${e.timestamp}`
+  );
+
+  const csv = headers.concat(rows).join("\n");
+  const blob = new Blob([csv], { type: "text/csv" });
+  const url = URL.createObjectURL(blob);
+
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "expenses.csv";
+  link.click();
+
+  URL.revokeObjectURL(url);
+  showDownloadAlert();
+}
+</script>
+
+</body>
+</html>
